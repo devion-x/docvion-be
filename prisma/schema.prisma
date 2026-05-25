@@ -1,0 +1,215 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum PlanType {
+  FREE
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  PAST_DUE
+}
+
+enum HttpMethod {
+  GET
+  POST
+  PUT
+  DELETE
+  PATCH
+}
+
+enum EventStatus {
+  SUCCESS
+  FAILED
+}
+
+enum ApiProviders {
+  POSTMAN
+  REQUESTLY
+  INSOMNIA
+  BRUNO
+  THUNDER_CLIENT
+  OTHER
+}
+
+model Account {
+  id       Int     @id @default(autoincrement())
+  fullName String
+  email    String  @unique
+  password String
+  role     Role    @default(USER)
+  persona  String?
+  phoneNo  String?
+  profile  String?
+
+  isPaidUser             Boolean   @default(false)
+  verificationCode       Int?
+  verificationCodeExpiry DateTime?
+  isVerifiedUser         Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+
+  appLimit           Int                 @default(3)
+  applications       Application[]
+  subscriptions      Subscription[]
+  paymentHistories   PaymentHistory[]
+  requestlyEventLogs RequestlyEventLog[]
+  appAnalytics       AppAnalytics[]
+  sessions           Session[]
+}
+
+model Application {
+  id              Int          @id @default(autoincrement())
+  applicationName String
+  accountId       Int
+  appId           Int?
+  apiKey          String       @unique
+  isFree          Boolean      @default(true)
+  provider        ApiProviders @default(POSTMAN)
+
+  appLimitRequestsDocs   Int?
+  remainingAppLimitDocs  Int?
+  isConnectedToRequestly Boolean @default(false)
+  isActive               Boolean @default(true)
+
+  createdAt DateTime @default(now())
+
+  account              Account               @relation(fields: [accountId], references: [id])
+  docs                 Doc[]
+  logs                 RequestlyEventLog[]
+  analytics            AppAnalytics[]
+  typeScriptInterfaces TypeScriptInterface[]
+}
+
+model Doc {
+  id            Int    @id @default(autoincrement())
+  name          String
+  applicationId Int
+
+  isUnique Boolean    @default(false)
+  method   HttpMethod
+  endpoint String
+
+  params   Json?
+  body     Json?
+  response Json?
+
+  createdAt DateTime @default(now())
+
+  application Application           @relation(fields: [applicationId], references: [id])
+  interfaces  TypeScriptInterface[]
+  logs        RequestlyEventLog[]
+}
+
+model TypeScriptInterface {
+  id            Int @id @default(autoincrement())
+  applicationId Int
+  docId         Int
+
+  interfaceResponse Json?
+
+  createdAt DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id])
+  doc         Doc         @relation(fields: [docId], references: [id])
+}
+
+model Plan {
+  id            Int      @id @default(autoincrement())
+  price         Int
+  planType      PlanType
+  planAppsLimit Int
+  planDocLimits Int
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id        Int @id @default(autoincrement())
+  accountId Int
+  planId    Int
+
+  status      SubscriptionStatus
+  startDate   DateTime           @default(now())
+  endDate     DateTime?
+  cancelledAt DateTime?
+
+  account          Account          @relation(fields: [accountId], references: [id])
+  plan             Plan             @relation(fields: [planId], references: [id])
+  paymentHistories PaymentHistory[]
+}
+
+model PaymentHistory {
+  id             Int @id @default(autoincrement())
+  accountId      Int
+  subscriptionId Int
+
+  lastPayment   DateTime @default(now())
+  paymentAmount Int
+  currency      String
+  paymentMethod String
+
+  account      Account      @relation(fields: [accountId], references: [id])
+  subscription Subscription @relation(fields: [subscriptionId], references: [id])
+}
+
+model RequestlyEventLog {
+  id            Int    @id @default(autoincrement())
+  eventName     String
+  accountId     Int
+  applicationId Int?
+  docId         Int?
+
+  status      EventStatus
+  description String?
+
+  createdAt DateTime @default(now())
+
+  account     Account      @relation(fields: [accountId], references: [id])
+  application Application? @relation(fields: [applicationId], references: [id])
+  doc         Doc?         @relation(fields: [docId], references: [id])
+}
+
+model AppAnalytics {
+  id            Int @id @default(autoincrement())
+  accountId     Int
+  applicationId Int
+
+  weeklyUsage    Int      @default(0)
+  monthlyUsage   Int      @default(0)
+  limitRemaining Int?
+  snapshotDate   DateTime @default(now())
+
+  account     Account     @relation(fields: [accountId], references: [id])
+  application Application @relation(fields: [applicationId], references: [id])
+}
+
+model Session {
+  id        Int @id @default(autoincrement())
+  accountId Int
+
+  refreshToken String  @unique
+  userAgent    String?
+  ip           String?
+
+  isValid   Boolean  @default(true)
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
+  account   Account  @relation(fields: [accountId], references: [id])
+}

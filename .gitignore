@@ -1,0 +1,7 @@
+node_modules
+dist
+.env
+.evn.local
+pnpm-lock.yaml
+/generated/prisma
+dist
